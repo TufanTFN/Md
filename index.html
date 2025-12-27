@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MD OFFICE | Talent Intelligence Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --primary: #0f172a; --blue: #2563eb; --bg: #f8fafc; --card-bg: #ffffff; --text: #0f172a; --border: #e2e8f0; }
+        [data-theme="dark"] { --primary: #020617; --bg: #0f172a; --card-bg: #1e293b; --text: #f8fafc; --border: #334155; }
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; transition: 0.2s ease; }
+        body { margin: 0; background: var(--bg); color: var(--text); }
+        .hidden { display: none !important; }
+        
+        /* Layout */
+        .sidebar { width: 280px; background: var(--primary); height: 100vh; position: fixed; color: white; padding: 30px 20px; display: flex; flex-direction: column; }
+        .main { margin-left: 280px; padding: 40px; }
+        .card { background: var(--card-bg); border-radius: 12px; border: 1px solid var(--border); padding: 25px; margin-bottom: 25px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+        
+        /* UI Elements */
+        input, select, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text); font-size: 14px; }
+        .btn-blue { background: var(--blue); color: white; border: none; font-weight: 700; cursor: pointer; }
+        .whatsapp-float { position: fixed; bottom: 30px; right: 30px; background: #25d366; color: white; padding: 15px 25px; border-radius: 50px; font-weight: bold; text-decoration: none; z-index: 1000; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+        
+        /* Terms & Help Modals */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 2000; }
+        .modal-content { background: var(--card-bg); padding: 30px; border-radius: 15px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f1f5f9; padding: 15px; text-align: left; font-size: 12px; color: #64748b; }
+        td { padding: 15px; border-bottom: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+
+    <div id="supportBtn" class="whatsapp-float hidden" onclick="contactOwner()">
+        <span>💬 Order Premium Key</span>
+    </div>
+
+    <div id="tosModal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Terms of Service</h3>
+            <p style="font-size: 13px; line-height: 1.6; color: #475569;">
+                By using MD Office Pro, you agree to:
+                <br>1. Maintain the confidentiality of your login credentials.
+                <br>2. Ensure all applicant data uploaded is accurate.
+                <br>3. Use license keys only for the organization they were issued to.
+                <br>4. Not attempt to bypass the recruiter submission limits on the Basic Plan.
+            </p>
+            <button onclick="acceptTOS()" class="btn-blue">I Accept Terms</button>
+        </div>
+    </div>
+
+    <div id="authOverlay">
+        <div class="card" style="max-width: 400px; margin: 100px auto; text-align: center;">
+            <h2 id="authTitle">MD Office Portal</h2>
+            <input type="email" id="authEmail" placeholder="Email Address">
+            <input type="password" id="authPass" placeholder="Password">
+            <button onclick="handleAuth()" class="btn-blue" id="authBtn">Login</button>
+            <div style="margin-top:20px; font-size:13px;">New MD? <a href="#" onclick="toggleReg()" style="color:var(--blue); font-weight:700;">Register Organization</a></div>
+        </div>
+    </div>
+
+    <div id="dashboard" class="hidden">
+        <aside class="sidebar">
+            <h2 style="color:var(--blue)">MD OFFICE</h2>
+            <nav style="flex:1; margin-top:30px;">
+                <div onclick="switchTab('rec')" style="cursor:pointer; padding:15px; border-radius:8px; background:rgba(255,255,255,0.05); margin-bottom:10px;">📋 Applicants Pipeline</div>
+                <div id="mdLink" onclick="switchTab('mgmt')" class="hidden" style="cursor:pointer; padding:15px; border-radius:8px; margin-bottom:10px;">⚙️ Admin Settings</div>
+                <div onclick="showRecruiterHelp()" style="cursor:pointer; padding:15px; border-radius:8px; margin-bottom:10px;">❓ Recruiter Help</div>
+            </nav>
+            <button onclick="location.reload()" style="background:transparent; border:1px solid #334155; color:white;">Sign Out</button>
+        </aside>
+
+        <main class="main">
+            <div class="card" style="border-left: 6px solid var(--blue);">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div><b id="planLabel" style="font-size:18px;">Basic Access</b><br><span id="expiryLabel" style="font-size:13px; color:#64748b;">Trial Plan Active</span></div>
+                    <button onclick="switchTab('mgmt')" style="width:auto; padding:8px 20px;">Manage Subscription</button>
+                </div>
+            </div>
+
+            <section id="tab-rec">
+                <div id="submitCard" class="card hidden">
+                    <h3 id="usageCount" style="margin-top:0; color:var(--blue);">New Applicant Registration</h3>
+                    <form id="recruitForm">
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                            <div>
+                                <input type="text" id="cName" placeholder="Full Name" required>
+                                <input type="email" id="cEmail" placeholder="Candidate Email">
+                                <input type="text" id="cPos" placeholder="Position" required>
+                            </div>
+                            <div>
+                                <select id="cEdu">
+                                    <option value="">Education Level</option>
+                                    <option value="SSCE">Secondary School (SSCE)</option>
+                                    <option value="OND/HND">OND / HND</option>
+                                    <option value="B.Sc/B.A">B.Sc / B.A</option>
+                                    <option value="M.Sc/MBA">M.Sc / MBA</option>
+                                </select>
+                                <input type="text" id="cCourse" placeholder="Course">
+                                <input type="text" id="cInst" placeholder="Institution">
+                            </div>
+                            <div>
+                                <input type="text" id="cGrade" placeholder="Grade/Class">
+                                <input type="text" id="cProb" placeholder="Probation (e.g. 3m)">
+                                <button type="submit" id="submitBtn" class="btn-blue">Register Candidate</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card" style="padding:0; overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr><th>Candidate</th><th>Education</th><th>Terms</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="tableBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="tab-mgmt" class="hidden">
+                <div class="card" style="border: 2px solid #f59e0b; background: rgba(245, 158, 11, 0.05);">
+                    <h3>🔑 Activate License</h3>
+                    <input type="text" id="licKey" placeholder="MD-XXXX-XXXX-XXXX">
+                    <button onclick="activateLic()" class="btn-blue" style="background:#d97706;">Unlock Premium Features</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="helpModal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Recruiter Help Center</h3>
+            <p style="font-size: 13px; line-height: 1.6;">
+                <b>How to add applicants:</b> Fill the form in the Pipeline tab. Ensure you select the correct education level (SSCE to MBA).
+                <br><br><b>Limits:</b> On the Basic Trial, you can only register 5 applicants. Ask your MD to upgrade for unlimited access.
+                <br><br><b>PDF Generation:</b> Only your MD can generate the official Offer Letter PDF once a candidate is hired.
+            </p>
+            <button onclick="document.getElementById('helpModal').classList.add('hidden')" class="btn-blue">Close Help</button>
+        </div>
+    </div>
+
+    <script>
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx8f46j8780tT0pMmJvjN1vCHHPgr4WEDYvuc0OZ9XCtfMkaK8-M_vBRrXDnjThPwibnQ/exec"; 
+        const OWNER_WA = "2347030151024";
+        let user = null, isReg = false;
+
+        function toggleReg() { 
+            isReg = !isReg; 
+            document.getElementById('authTitle').innerText = isReg ? "Register MD Account" : "MD Office Portal"; 
+            if(isReg) document.getElementById('tosModal').classList.remove('hidden');
+        }
+        function acceptTOS() { document.getElementById('tosModal').classList.add('hidden'); }
+        function showRecruiterHelp() { document.getElementById('helpModal').classList.remove('hidden'); }
+        function switchTab(t) { document.getElementById('tab-rec').classList.toggle('hidden', t!=='rec'); document.getElementById('tab-mgmt').classList.toggle('hidden', t!=='mgmt'); }
+        function contactOwner() { window.open(`https://wa.me/${OWNER_WA}?text=I want to buy a License Key for MD Office`, '_blank'); }
+
+        async function handleAuth() {
+            const email = document.getElementById('authEmail').value, pass = document.getElementById('authPass').value;
+            const res = await fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify({action: isReg?'register':'login', email, password:pass})});
+            const data = await res.json();
+            if(data.success) { user = data; start(); } else alert("Access Denied");
+        }
+
+        function start() {
+            document.getElementById('authOverlay').classList.add('hidden');
+            document.getElementById('dashboard').classList.remove('hidden');
+            document.getElementById('supportBtn').classList.toggle('hidden', user.isPremium);
+            if(user.role === 'MD') document.getElementById('mdLink').classList.remove('hidden');
+            else document.getElementById('submitCard').classList.remove('hidden');
+            if(user.isPremium) {
+                document.getElementById('planLabel').innerText = "Premium Account";
+                document.getElementById('expiryLabel').innerText = "Active until: " + new Date(user.expiry).toLocaleDateString();
+            }
+            loadPipeline();
+        }
+
+        async function loadPipeline() {
+            const res = await fetch(SCRIPT_URL);
+            const data = await res.json();
+            document.getElementById('tableBody').innerHTML = data.map(r => `
+                <tr>
+                    <td><b>${r[0]}</b><br><small>${r[1]}</small></td>
+                    <td>${r[4] || 'N/A'}<br><small>${r[5] || ''}</small></td>
+                    <td>${r[8] || 'Standard'}<br><small>Status: ${r[2]}</small></td>
+                    <td style="text-align:right;">
+                        ${user.role==='MD' && r[2]==='Applied' ? (user.isPremium ? `<button onclick="hire('${r[0]}','${r[1]}')" style="background:green; color:white; border:none; padding:6px; border-radius:4px; cursor:pointer;">Generate PDF</button>` : `<span style="color:red; font-size:10px;">🔒 Locked</span>`) : ''}
+                    </td>
+                </tr>`).join('');
+        }
+
+        async function hire(name, pos) {
+            const sal = prompt("Monthly Salary:"); if(!sal) return;
+            await fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'update', name, status:'Hired'})});
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.setFontSize(22); doc.text("OFFER OF EMPLOYMENT", 105, 40, {align: "center"});
+            doc.setFontSize(12); doc.text(`Candidate: ${name}`, 20, 60);
+            doc.text(`Role: ${pos}`, 20, 70); doc.text(`Salary: ${sal}`, 20, 80);
+            doc.save(`Offer_${name}.pdf`); loadPipeline();
+        }
+
+        async function activateLic() {
+            const key = document.getElementById('licKey').value;
+            const res = await fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify({action:'activate_license', key})});
+            const data = await res.json();
+            if(data.success) { alert("Success!"); location.reload(); } else alert("Invalid Key");
+        }
+
+        document.getElementById('recruitForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const payload = { action:'submit', name:document.getElementById('cName').value, email:document.getElementById('cEmail').value, position:document.getElementById('cPos').value, edu:document.getElementById('cEdu').value, course:document.getElementById('cCourse').value, inst:document.getElementById('cInst').value, grade:document.getElementById('cGrade').value, probation:document.getElementById('cProb').value, submittedBy:user.email };
+            const res = await fetch(SCRIPT_URL, {method:'POST', body: JSON.stringify(payload)});
+            const data = await res.json();
+            if(data.success) { alert("Candidate Registered!"); e.target.reset(); loadPipeline(); } else alert(data.msg);
+        };
+    </script>
+</body>
+</html>
